@@ -48,6 +48,6 @@ jobs:
           cd "$RUNNER_TEMP/bundle"
           docker compose --profile integration config -q
           python3 -m zipfile -c ../harness.zip *
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "$GITHUB_REF_NAME" --notes "Linux amd64 harness image: $IMAGE@$digest. Extract harness.zip and run python3 harness.py test." \
             docker-compose.yml ../harness.zip
