@@ -13,6 +13,11 @@ services:
   extension:
     build: .
     profiles: [integration]
+    environment:
+      APP_URL: http://app:6969
+      APP_API_KEY_FILE: /exchange/key
+      FIXTURE_MANIFEST: /exchange/fixture.json
+      OUTPUT_DIR: /exchange
     command: python reference.py
     volumes: [exchange:/exchange]
 networks:

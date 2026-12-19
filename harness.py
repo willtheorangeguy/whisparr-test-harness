@@ -31,7 +31,7 @@ def inside(*args):
     return run('exec','-T','runner','python','probe.py',*args,capture=True)
 
 if action in ('down','reset'):
-    run('down', *(['-v'] if action=='reset' else []))
+    run('down', *(['-v','--rmi','local'] if action=='reset' else []))
     if action=='reset' and state.exists() and state.read_text()==project:
         state.unlink()
 elif action=='logs':
@@ -50,9 +50,24 @@ elif action in ('test','up','seed'):
             assert all(m['type']=='volume' for m in svc.get('volumes',[]))
         if action=='test' and run('ps','-aq',capture=True).strip():
             raise SystemExit('Project already in use')
+        for volume in config['volumes'].values():
+            assert not volume.get('external') and not volume.get('driver_opts')
+            assert volume['name'].startswith(project+'_')
+        image=result['image']
+        volume=project+'_config'
+        existing=subprocess.run(['docker','volume','inspect',volume],capture_output=True)
+        if existing.returncode==0:
+            if action=='test':
+                raise SystemExit('Use a fresh project name')
+            previous=out/'image'
+            if not previous.exists() or previous.read_text()!=image:
+                raise SystemExit('Image changed. Use a fresh project or reset first.')
+        (out/'image').write_text(image)
         owned=True
         run('build','runner','extension',capture=True)
         run('up','-d','runner','app')
+        route=run('exec','-T','runner','cat','/proc/net/route',capture=True)
+        assert not any(row.split()[1]=='00000000' for row in route.splitlines()[1:])
         result['runtime'] = json.loads(inside('ready'))
         print(result['runtime'])
         result['connect']=json.loads(run('exec','-T','runner','python','connect.py',capture=True))
@@ -61,7 +76,11 @@ elif action in ('test','up','seed'):
             run('exec','-T','runner','python','catalog.py')
             run('start','app')
             inside('ready')
-            inside('seed')
+            if env.get('CONNECT_IMPORT')=='1':
+                inside('seed','import')
+                result['delivery']=json.loads(run('exec','-T','runner','cat','/exchange/event.json',capture=True))
+            else:
+                inside('seed')
             before=run('exec','-T','runner','cat','/exchange/fixture.json',capture=True)
             inside('seed')
             assert before==run('exec','-T','runner','cat','/exchange/fixture.json',capture=True)
@@ -84,6 +103,12 @@ elif action in ('test','up','seed'):
         result['passed']=True
     finally:
         (out/'result.json').write_text(json.dumps(result,indent=2))
+        from xml.etree import ElementTree as ET
+        suite=ET.Element('testsuite',name=APP,tests='1',failures=str(int(not result['passed'])))
+        case=ET.SubElement(suite,'testcase',name=action)
+        if not result['passed']:
+            ET.SubElement(case,'failure',message='See sanitized Docker log and runner output')
+        ET.ElementTree(suite).write(out/'junit.xml')
         if owned and action=='test':
             try:
                 (out/'docker.log').write_text(logs(),encoding='utf8')

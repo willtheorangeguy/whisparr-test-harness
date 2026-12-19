@@ -15,7 +15,7 @@ def ready():
 def bootstrap():
     status = wait(ready)
     print(json.dumps({'version':status['version'],'name':status['appName'],'arch':os.uname().machine}))
-    assert status['version'].startswith(VERSION), status['version']
+    assert status['version']==VERSION, status['version']
     try:
         api('system/status',token='bad')
     except HTTPError as exc:
@@ -47,13 +47,19 @@ def seed():
     item,=api('movie')
     assert item['itemType']=='scene' and item['title']=='Quartz Meadow'
     path=Path(item['path'])/'Quartz Meadow (2024) HDTV-720p.mkv'
-    media(path)
+    if len(sys.argv)>2 and not (exchange/'event.json').exists():
+        from delivery import import_file
+        source=Path('/data/staging')/path.name
+        media(source)
+        import_file(command,item,source)
+    elif not (exchange/'event.json').exists():
+        media(path)
     command('RescanMovie',movieId=item['id'])
     item,=api('movie')
     assert item['hasFile']
     f=api('moviefile/'+str(item['movieFileId']))
-    assert f['path']==str(path)
-    return dict(id=item['id'],type='scene',basename=path.name)
+    assert Path(f['path']).is_file()
+    return dict(id=item['id'],type='scene',basename=Path(f['path']).name)
 
 def effect(d):
     output=exchange/'inventory.json'
@@ -71,3 +77,5 @@ elif action=='seed':
 else:
     data=json.loads(manifest.read_text())
     assert effect(data)==(action=='assert'), 'unexpected extension effect'
+
+

@@ -1,0 +1,1 @@
+See README.md for upstream references. Container tags and immutable digests appear in compose.yaml and Dockerfile. Upstream software remains under its own licenses. No upstream binaries are committed.
