@@ -13,7 +13,8 @@ if not re.fullmatch(APP + '-[a-z0-9-]+', project):
 if action in ('up','seed'):
     state.write_text(project)
 print('Project', project, flush=True)
-base = ['docker','compose','-p',project,'-f','compose.yaml']
+template = 'compose.yaml' if Path('compose.yaml').exists() else 'docker-compose.yml'
+base = ['docker','compose','-p',project,'-f',template]
 if env.get('EXTENSION_OVERRIDE'):
     base += ['-f',env['EXTENSION_OVERRIDE']]
 
@@ -64,7 +65,10 @@ elif action in ('test','up','seed'):
                 raise SystemExit('Image changed. Use a fresh project or reset first.')
         (out/'image').write_text(image)
         owned=True
-        run('build','runner','extension',capture=True)
+        builds = [service for service in ('runner', 'extension')
+                  if config['services'].get(service, {}).get('build')]
+        if builds:
+            run('build', *builds, capture=True)
         run('up','-d','runner','app')
         route=run('exec','-T','runner','cat','/proc/net/route',capture=True)
         assert not any(row.split()[1]=='00000000' for row in route.splitlines()[1:])

@@ -76,3 +76,17 @@ All harness code is local. There is no sibling dependency or fake application.
 ## Local verification
 
 Clean local clone, negative control, positive extension effect, alternate adapter, repeated seed, down and reset passed on Linux amd64 containers. GitHub Actions has not run. Only use trusted local code. Override configuration validation is a guardrail, not a sandbox.
+
+## GitHub releases
+
+Pushing a stable tag such as `v1.2.3` runs the release workflow. It builds the
+Linux amd64 runner and extension image, tests it with the pinned server, then
+publishes `ghcr.io/<owner>/<repository>:v1.2.3` using the workflow token.
+The repository needs GitHub Actions package and release write access.
+For private packages, sign in to GHCR with read access before running.
+
+Extract **harness.zip** into an empty directory and run `python harness.py test`
+with the prerequisites above. The included docker-compose.yml pins the published
+image by digest. The same file is available separately for Compose users.
+Compose alone starts services without orchestrating fixture setup and assertions.
+No .env is required. Runtime credentials are generated in disposable volumes.
