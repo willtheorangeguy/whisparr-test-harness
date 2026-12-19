@@ -1,0 +1,5 @@
+.state
+artifacts/
+local/
+.env
+__pycache__/

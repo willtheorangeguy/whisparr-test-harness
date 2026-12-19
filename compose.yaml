@@ -1,0 +1,25 @@
+services:
+  app:
+    image: ${APP_IMAGE:-ghcr.io/hotio/whisparr:v3@sha256:5f4037f8d70291043016312495c10e4d328ad406da1a755e4e486c7bdcf5e2fb}
+    environment:
+      PUID: '1000'
+      PGID: '1000'
+      TZ: UTC
+    volumes: [config:/config, data:/data]
+  runner:
+    build: .
+    command: sleep infinity
+    volumes: [config:/config, data:/data, exchange:/exchange]
+  extension:
+    build: .
+    profiles: [integration]
+    command: python reference.py
+    volumes: [exchange:/exchange]
+networks:
+  default:
+    internal: true
+volumes:
+  config:
+  data:
+  exchange:
+
